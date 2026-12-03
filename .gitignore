@@ -24,3 +24,8 @@ promptlens.db-wal
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Fine-tuned local model weights (exceeds GitHub 100MB limit)
+campus_compressor_model/
+campus_compressor_model.zip
+
