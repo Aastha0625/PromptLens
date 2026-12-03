@@ -4,6 +4,7 @@ import logging
 from typing import Any, Dict, List, Optional, Tuple
 
 from .analyzer import analyze_prompt
+from .campus_compressor import compress_with_local_model
 from .config import settings
 from .fluff_cleaner import clean_conversational_fluff
 from .optimizer_client import OptimizerClient
@@ -105,22 +106,43 @@ def optimize_prompt_text(
                 explanations.append("Collapsed excessive whitespace or repeated words.")
             break
 
-    # 4. Optional Tier 2 LLM rewrite when enabled and prompt is non-trivially long
-    if allow_llm_rewrite and settings.ENABLE_LLM_REWRITE and len(current_text) >= 120:
-        client = optimizer_client or OptimizerClient(
-            provider=settings.OPTIMIZER_PROVIDER or provider,
-            model=settings.OPTIMIZER_MODEL or model,
-        )
-        has_credentials = bool(client.api_key and client.api_key != "your_optimizer_key_here")
-        if client.provider == "ollama" or has_credentials or optimizer_client is not None:
+    # 4. Optional Tier 2 Semantic Rewrite: Try fine-tuned on-device Campus-Compressor model or LLM rewrite
+    use_campus_compressor = getattr(settings, "ENABLE_CAMPUS_COMPRESSOR", True) and (
+        provider in (None, "campus_compressor", "local")
+        or getattr(settings, "OPTIMIZER_PROVIDER", "") in ("campus_compressor", "local")
+    )
+
+    if allow_llm_rewrite and (settings.ENABLE_LLM_REWRITE or use_campus_compressor) and len(current_text) >= 60:
+        if optimizer_client is not None:
             try:
-                rewritten, _ = client.generate_rewrite(current_text)
+                rewritten, _ = optimizer_client.generate_rewrite(current_text)
                 if rewritten and rewritten.strip() and len(rewritten) < len(current_text):
                     current_text = rewritten.strip()
                     flaws_detected.append("verbose_prompt")
                     explanations.append("Shortened verbose prompt using AI optimizer rewrite.")
             except Exception as exc:
-                logger.warning("Pre-flight LLM rewrite failed, falling back to heuristic result: %s", exc)
+                logger.warning("Optimizer client rewrite failed: %s", exc)
+        elif use_campus_compressor:
+            local_compressed = compress_with_local_model(current_text)
+            if local_compressed and len(local_compressed) < len(current_text):
+                current_text = local_compressed
+                flaws_detected.append("semantic_bloat")
+                explanations.append("Compressed via fine-tuned on-device Campus-Compressor model.")
+        elif settings.ENABLE_LLM_REWRITE:
+            client = OptimizerClient(
+                provider=settings.OPTIMIZER_PROVIDER or provider,
+                model=settings.OPTIMIZER_MODEL or model,
+            )
+            has_credentials = bool(client.api_key and client.api_key != "your_optimizer_key_here")
+            if client.provider == "ollama" or has_credentials:
+                try:
+                    rewritten, _ = client.generate_rewrite(current_text)
+                    if rewritten and rewritten.strip() and len(rewritten) < len(current_text):
+                        current_text = rewritten.strip()
+                        flaws_detected.append("verbose_prompt")
+                        explanations.append("Shortened verbose prompt using AI optimizer rewrite.")
+                except Exception as exc:
+                    logger.warning("Pre-flight LLM rewrite failed, falling back to heuristic result: %s", exc)
 
     tokens_original = _estimate_tokens(original)
     tokens_optimized = _estimate_tokens(current_text)

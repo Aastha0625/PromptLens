@@ -59,10 +59,10 @@ _FLUFF_RULES: List[Tuple[str, re.Pattern]] = [
         re.compile(
             r"(?:^|(?<=\n)|(?<=[.!?,]\s)|\s+)"
             r"(?:"
-            r"thank\s+you(?:\s+(?:so\s+much|very\s+much))?(?:\s+in\s+advance)?\s*[!.]*"
-            r"|thanks(?:\s+(?:a\s+lot|so\s+much|very\s+much|in\s+advance))?\s*[!.]*"
+            r"(?:thank\s+you|thanks)(?:\s+(?:so\s+much|very\s+much|a\s+lot))?(?:\s+in\s+advance)?(?:\s+for\s+(?:your\s+)?(?:help|time|assistance|support|understanding|prompt\s+attention|cooperation))?\s*[,!.]*"
+            r"(?:\s*(?:and\s+)?(?:have\s+a\s+(?:great|good|nice|wonderful)\s+day|much\s+appreciated|cheers))?\s*[!.]*"
             r"|much\s+appreciated\s*[!.]*"
-            r"|i\s+really\s+appreciate\s+(?:it|your\s+help)\s*[!.]*"
+            r"|i\s+really\s+appreciate\s+(?:it|your\s+help|your\s+time)\s*[!.]*"
             r"|have\s+a\s+(?:great|good|nice|wonderful)\s+day\s*[!.]*"
             r")(?=\s*(?:\n|$))",
             flags=re.IGNORECASE,
@@ -124,6 +124,7 @@ def _clean_segment_text(segment: str, removed: List[str], categories: List[str])
 
         if content and content != original_content:
             content = _capitalize_leading_alpha(content)
+            content = re.sub(r'([.!?]\s+)([a-z])', lambda m: m.group(1) + m.group(2).upper(), content)
 
         if role_prefix and not content:
             # Drop lines that had only a role prefix and pure filler (e.g. "user: Thanks!")

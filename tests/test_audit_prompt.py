@@ -224,7 +224,7 @@ def test_proxy_live_auto_optimize_header_and_query(mock_post, client, db_session
     sent_prompt = sent_json["messages"][0]["content"]
     assert "Hey ChatGPT" not in sent_prompt
     assert "Thank you" not in sent_prompt
-    assert sent_prompt.count("highlight breaking changes") == 1
+    assert sent_prompt.lower().count("highlight breaking changes") == 1
 
     # 2. Via ?optimize=true query parameter
     resp2 = client.post("/proxy/groq?optimize=true", json=body)

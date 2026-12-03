@@ -12,6 +12,12 @@ from .api import router as api_router
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     app.state.http_client = httpx.AsyncClient(timeout=60.0)
+    # Pre-warm fine-tuned Campus-Compressor model into RAM
+    try:
+        from .campus_compressor import get_campus_compressor
+        get_campus_compressor()
+    except Exception:
+        pass
     yield
     await app.state.http_client.aclose()
 

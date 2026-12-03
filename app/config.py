@@ -15,7 +15,8 @@ if os.path.exists(env_path):
 class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///promptlens.db"
     
-    # Phase 5: Suggestion Engine (Tier 2 LLM Optimizer)
+    # Phase 5: Suggestion Engine (Tier 2 Semantic Compressor)
+    ENABLE_CAMPUS_COMPRESSOR: bool = True
     ENABLE_LLM_REWRITE: bool = False
     OPTIMIZER_PROVIDER: str = "groq"
     OPTIMIZER_MODEL: str = "openai/gpt-oss-20b"
